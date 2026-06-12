@@ -109,6 +109,7 @@
             flex-direction: column;
             align-items: center;
             gap: 15px;
+            width: 100%;
         }
 
         .audio-title {
@@ -156,33 +157,44 @@
 
         .btn-replay:hover { background-color: #475569; }
 
+        /* --- 網格佈局最佳化：徹底解決平板圖片重疊 --- */
         .image-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(4, 1fr); /* 桌機與平板固定為 4 欄 */
             gap: 20px;
             margin-top: 10px;
+            width: 100%;
         }
 
-        @media (max-width: 600px) {
+        @media (max-width: 850px) {
             .image-grid {
-                grid-template-columns: repeat(3, 1fr);
-                gap: 10px;
+                grid-template-columns: repeat(3, 1fr); /* 中小平板直立時改為 3 欄 */
+                gap: 16px;
             }
         }
 
+        @media (max-width: 550px) {
+            .image-grid {
+                grid-template-columns: repeat(2, 1fr); /* 手機改為 2 欄 */
+                gap: 12px;
+            }
+        }
+
+        /* --- 圖卡容器與圖片設定修正 --- */
         .image-card {
             background-color: #fff;
             border: 3px solid #cbd5e1;
             border-radius: 16px;
-            overflow: hidden;
             cursor: pointer;
             transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-            aspect-ratio: 1 / 1;
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1; /* 強制正方形 */
             display: flex;
             justify-content: center;
             align-items: center;
-            padding: 10px;
-            position: relative;
+            padding: 12px;
+            overflow: hidden; /* 關鍵：裁切超出範圍的部分，避免重疊 */
         }
 
         .image-card:hover {
@@ -192,10 +204,11 @@
         }
 
         .image-card img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* 關鍵：確保圖片在方框內等比縮放，絕對不變形、不溢出 */
             pointer-events: none;
+            display: block;
         }
 
         .image-card.correct {
@@ -270,7 +283,7 @@
     </div>
 
     <script>
-        // 設定為 8 題，讀取 p4_1~p4_8 與 s4_1~s4_8
+        // 設定為 8 題
         const totalItems = 8;
         let questions = [];
         for (let i = 1; i <= totalItems; i++) {
@@ -292,7 +305,7 @@
         const audioIncorrect = new Audio('錯誤.mp3');
         const audioFinal = new Audio('ALL.mp3');
 
-        // 生成畫面圖片
+        // 生成圖片網格
         function initGrid() {
             const grid = document.getElementById('image-grid');
             grid.innerHTML = '';
@@ -311,7 +324,6 @@
             });
         }
 
-        // 開始遊戲
         function startGame() {
             document.getElementById('start-screen').classList.remove('active');
             document.getElementById('game-screen').classList.add('active');
@@ -320,28 +332,24 @@
             correctCount = 0;
             document.getElementById('score').innerText = currentScore;
             
-            // 打亂題目並放入佇列
+            // 打亂並推入佇列
             questionQueue = [...questions].sort(() => Math.random() - 0.5);
             
             initGrid();
             loadQuestion();
         }
 
-        // 載入下一題
         function loadQuestion() {
             isTransitioning = false;
             
-            // 若佇列清空代表全數答對
             if (questionQueue.length === 0) {
                 endGame();
                 return;
             }
 
-            // 清除卡片狀態
             const cards = document.querySelectorAll('.image-card');
             cards.forEach(card => card.classList.remove('correct', 'incorrect'));
             
-            // 更新進度條
             document.getElementById('progress').innerText = `${correctCount} / ${totalItems}`;
             
             setTimeout(() => {
@@ -349,7 +357,6 @@
             }, 400);
         }
 
-        // 播放語音
         function playQuestionAudio() {
             if (isTransitioning && currentAudio) return;
             
@@ -363,14 +370,12 @@
             currentAudio.play().catch(e => console.log("等待點擊播放:", e));
         }
 
-        // 判斷答案
         function handleAnswerSelection(selectedId, cardElement) {
             if (isTransitioning) return;
             
             const currentQ = questionQueue[0];
 
             if (selectedId === currentQ.id) {
-                // 答對
                 isTransitioning = true;
                 cardElement.classList.add('correct');
                 
@@ -378,7 +383,7 @@
                 audioCorrect.currentTime = 0;
                 audioCorrect.play();
 
-                questionQueue.shift(); // 從佇列移除
+                questionQueue.shift();
                 correctCount++;
 
                 setTimeout(() => {
@@ -386,7 +391,6 @@
                 }, 1500);
 
             } else {
-                // 答錯
                 isTransitioning = true;
                 cardElement.classList.add('incorrect');
                 
@@ -397,7 +401,6 @@
                 currentScore = Math.max(0, currentScore - 5);
                 document.getElementById('score').innerText = currentScore;
 
-                // 將錯題移至最後面重測
                 const wrongQ = questionQueue.shift();
                 questionQueue.push(wrongQ);
 
@@ -407,7 +410,6 @@
             }
         }
 
-        // 結束遊戲
         function endGame() {
             if (currentAudio) currentAudio.pause();
             
@@ -420,7 +422,6 @@
             audioFinal.play();
         }
 
-        // 再玩一次
         function restartGame() {
             document.getElementById('end-screen').classList.remove('active');
             startGame();
